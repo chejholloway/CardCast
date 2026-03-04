@@ -13,15 +13,6 @@ const postContentSchema = z.object({
   imageUrl: z.string().url(),
 });
 
-const authSchema = z.object({
-  accessJwt: z.string().min(10),
-  did: z.string().min(1),
-  handle: z.string().min(1),
-  refreshJwt: z.string().min(10),
-});
-
-console.info('Auth Schema: ', authSchema);
-
 export const postRouter = router({
   create: protectedProcedure
     .input(postContentSchema)
@@ -36,25 +27,6 @@ export const postRouter = router({
       const env = getEnv();
       const agent = new AtpAgent({ service: env.BLUESKY_SERVICE_URL });
 
-      // Ensure Bluesky session exists, with a fallback to header-based parsing
-      // in case ctx.bskySession wasn't populated by the context middleware
-      // during tests or edge scenarios.
-      if (!ctx.bskySession) {
-        try {
-          // Attempt to read from the raw request header as a fallback
-          const hdr = (ctx.req as any)?.headers?.get?.('x-bsky-session');
-          if (hdr) {
-            ctx.bskySession = JSON.parse(hdr) as {
-              accessJwt: string;
-              did: string;
-              handle: string;
-              refreshJwt: string;
-            };
-          }
-        } catch {
-          // ignore parse errors, will throw below if still missing
-        }
-      }
       if (!ctx.bskySession) {
         throw new TRPCError({
           code: 'UNAUTHORIZED',
@@ -63,15 +35,17 @@ export const postRouter = router({
       }
 
       try {
-        // session is a getter in newer @atproto/api versions so direct
-        // assignment throws at runtime. Object.defineProperty bypasses that.
-        Object.defineProperty(agent, 'session', {
-          value: {
-            ...ctx.bskySession,
-            active: true,
-          },
-          writable: true,
-          configurable: true,
+        // resumeSession() is the correct way to restore an existing session —
+        // it wires up the Authorization header for all subsequent agent calls.
+        // The previous Object.defineProperty approach set the property but did
+        // not make the agent actually attach the JWT to outbound requests,
+        // causing Bluesky to return "Authentication Required".
+        await agent.resumeSession({
+          accessJwt: ctx.bskySession.accessJwt,
+          refreshJwt: ctx.bskySession.refreshJwt,
+          did: ctx.bskySession.did,
+          handle: ctx.bskySession.handle,
+          active: true,
         });
 
         const blobRef = await uploadImage(agent, input.imageUrl);
@@ -95,7 +69,7 @@ export const postRouter = router({
         }
 
         const res = await agent.api.com.atproto.repo.createRecord({
-          repo: agent.session?.did || ctx.bskySession.did,
+          repo: ctx.bskySession.did,
           collection: 'app.bsky.feed.post',
           record,
         });

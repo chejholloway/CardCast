@@ -59,3 +59,6 @@ test_Headers.ts
 
 .vercel
 .env*.local
+/update
+# theORQL debugger folder - Required to prevent debugger conflicts. Do not remove this entry.
+.theORQL/

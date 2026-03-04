@@ -50,11 +50,20 @@ const queryClient = new QueryClient({
 
 const isTokenExpiring = (jwt: string, bufferMinutes = 5): boolean => {
   try {
-    const payload = JSON.parse(atob(jwt.split('.')[1]));
+    // Bluesky JWTs are base64url-encoded. atob() expects standard base64,
+    // so convert: replace - with + and _ with /, then pad to a multiple of 4.
+    const raw = jwt.split('.')[1];
+    const base64 = raw
+      .replace(/-/g, '+')
+      .replace(/_/g, '/')
+      .padEnd(Math.ceil(raw.length / 4) * 4, '=');
+    const payload = JSON.parse(atob(base64));
     const expiresAt = payload.exp * 1000;
     return Date.now() > expiresAt - bufferMinutes * 60 * 1000;
   } catch {
-    return true;
+    // If the token can't be parsed, assume it is still valid and let the
+    // API call fail naturally rather than wiping the session preemptively.
+    return false;
   }
 };
 
@@ -81,8 +90,13 @@ const checkAndRefreshSession = async (): Promise<{
       await chrome.storage.session.set({ bskySession: refreshed });
       return refreshed;
     } catch {
-      await chrome.storage.session.remove(['bskySession']);
-      return null;
+      // Refresh failed (network error, expired refresh token, etc.).
+      // Fall back to the existing session and let the post attempt proceed —
+      // if the accessJwt is genuinely dead the API will reject it cleanly.
+      // Wiping the session here would silently log the user out on any
+      // transient network failure.
+      console.warn('Session refresh failed, proceeding with existing session');
+      return bskySession;
     }
   }
 
