@@ -1,7 +1,7 @@
 import { AtpAgent } from '@atproto/api';
 import { TRPCError } from '@trpc/server';
 import sharp from 'sharp';
-import cheerio from 'cheerio';
+import { load } from 'cheerio';
 import { log } from '../../log';
 
 // Image validation constants
@@ -97,7 +97,7 @@ async function scrapeMainImageFromPage(
   baseUrl: string
 ): Promise<string | null> {
   try {
-    const $ = cheerio.load(html, { normalizeWhitespace: true, xmlMode: false });
+    const $ = load(html, { normalizeWhitespace: true, xmlMode: false });
 
     // Helper: resolve relative URLs to absolute
     const resolveUrl = (src: string): string => {
@@ -151,7 +151,7 @@ async function scrapeMainImageFromPage(
     let largestImg = null;
     let largestNaturalSize = 0;
 
-    $('img').each((_, imgElement) => {
+    $('img').each((_: number, imgElement: any) => {
       const $img = $(imgElement);
       const src = $img.attr('src');
       if (src) {
@@ -181,7 +181,7 @@ async function scrapeMainImageFromPage(
 
     // 6. Fallback: any image with valid type in the page
     const images = $('img[src*="."]')
-      .map((_, el) => {
+      .map((_: number, el: any) => {
         const $el = $(el);
         const src = $el.attr('src');
         if (src) {
