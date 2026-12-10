@@ -4,9 +4,9 @@ export async function setup() {
   // Start server-side MSW for all tests
   serverMsw.listen({ onUnhandledRequest: 'warn' });
 
-  // Set environment variables for tests
+  // Set environment variables for tests (must match testHelpers.ts defaults)
   process.env.NEXT_PUBLIC_API_URL = 'http://localhost:3000';
-  process.env.EXTENSION_SHARED_SECRET = 'test-secret-12345';
+  process.env.EXTENSION_SHARED_SECRET = 'test-secret-key-0000';
   process.env.BLUESKY_SERVICE_URL = 'https://bsky.social';
 
   return async () => {
