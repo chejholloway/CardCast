@@ -1,12 +1,4 @@
 import '@testing-library/jest-dom';
-import { afterEach, vi } from 'vitest';
-import { server as serverMsw } from './server/tests/mswServer';
-
-// Reset handlers after each test
-afterEach(() => {
-  serverMsw.resetHandlers();
-  vi.clearAllMocks();
-});
 
 // Mock chrome API for extension tests
 if (typeof globalThis !== 'undefined') {
