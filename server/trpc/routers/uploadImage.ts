@@ -97,7 +97,7 @@ async function scrapeMainImageFromPage(
   baseUrl: string
 ): Promise<string | null> {
   try {
-    const $ = load(html, { normalizeWhitespace: true, xmlMode: false });
+    const $ = load(html);
 
     // Helper: resolve relative URLs to absolute
     const resolveUrl = (src: string): string => {
@@ -162,7 +162,7 @@ async function scrapeMainImageFromPage(
 
         let size = 0;
         if (naturalWidth && naturalHeight) {
-          size = naturalWidth * naturalHeight;
+          size = Number(naturalWidth) * Number(naturalHeight);
         } else {
           // Estimate by file size or fallback
           size = 100; // default fallback
