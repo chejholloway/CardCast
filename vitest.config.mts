@@ -20,6 +20,7 @@ export default defineConfig({
       ],
     },
     testTimeout: 10000,
+    hookTimeout: 10000,
     environmentOptions: {
       env: {
         EXTENSION_SHARED_SECRET: 'test-secret-key-0000',

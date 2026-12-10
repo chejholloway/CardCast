@@ -75,7 +75,7 @@ const ogInputSchema = z.object({
     .string()
     .url()
     .refine(isValidSize, 'URL exceeds maximum size of 2MB')
-    .refine(isPrivateIP, 'URL scheme or host is not allowed'),
+    .refine((url) => !isPrivateIP(url), 'URL scheme or host is not allowed'),
 });
 
 const ogOutputSchema = z.object({

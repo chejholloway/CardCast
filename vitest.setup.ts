@@ -1,14 +1,4 @@
 import '@testing-library/jest-dom';
-import { afterEach, vi } from 'vitest';
-
-// Setup MSW (Mock Service Worker)
-import { server } from './server/tests/mswServer';
-
-// Reset handlers and clear caches after each test
-afterEach(() => {
-  server.resetHandlers();
-  vi.clearAllMocks();
-});
 
 // Mock chrome API for extension tests
 if (typeof globalThis !== 'undefined') {
