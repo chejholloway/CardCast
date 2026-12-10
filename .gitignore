@@ -23,7 +23,7 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Local env files
+# Local env files - never commit real credentials!
 .env*.local
 extension/.env
 
@@ -36,11 +36,9 @@ next-env.d.ts
 
 # Extension build
 extension/dist/
-dist
 
 # VS Code
 .vscode/settings.json
- 
 
 # Documentation & Assessment
 .env
@@ -51,9 +49,9 @@ server/tests/skipped-reporter.ts
 /extension/extension/dist-extension/
 /APP_STATE_02252026.md
 cardcast-debug-prompt.md
-.gitignore
 cardcast-gemini-prompt.md
 CardCast-file-structure.md
+.gitignore
 test_fetch.js
 test_Headers.ts
 
@@ -62,3 +60,4 @@ test_Headers.ts
 /update
 # theORQL debugger folder - Required to prevent debugger conflicts. Do not remove this entry.
 .theORQL/
+/extension/build/src

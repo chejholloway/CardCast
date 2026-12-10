@@ -9,7 +9,7 @@ The project consists of two main parts:
 
 ## Tech Stack
 
-- **Frameworks**: Next.js 14 (App Router), React
+- **Frameworks**: Next.js 16 (App Router), React 19
 - **Languages**: TypeScript
 - **API**: tRPC v11
 - **Styling**: Tailwind CSS
@@ -17,6 +17,14 @@ The project consists of two main parts:
 - **Bundler**: Vite
 - **CI/CD**: GitLab CI
 - **Deployment**: Vercel
+
+## Security Considerations
+
+- **SSRF Prevention**: The backend validates all incoming URLs, blocking localhost, private IP ranges (10.x, 172.16-172.32, 192.168.x), `file://`, and `data://` schemes. Maximum 3 redirect hops are allowed.
+- **Image Validation**: Only JPEG, PNG, and WebP images are accepted. Maximum dimensions are 4000x4000 pixels. Decompression bomb protection limits unpacked size to 50MB.
+- **Rate Limiting**: Backend enforces 10 requests per minute per user via Vercel KV.
+- **URL Size Limit**: Maximum URL length of 2MB.
+- **No Hardcoded Secrets**: The `.env` file is gitignored; never commit real credentials. Use `.env.example.safe` with placeholder values.
 
 ## Features
 

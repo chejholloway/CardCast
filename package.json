@@ -11,8 +11,8 @@
     "build:cf": "vite build -c extension/vite.config.ts --outDir dist-extension",
     "build:ext": "vite build -c extension/vite.config.ts --outDir dist",
     "build": "next build --webpack && npm run build:cf",
+    "build:swc": "cd extension && swc src -d build",
     "ci-lite": "npm ci && npm run lint && npm run typecheck && npm run build:ext",
-    "clean": "npx rimraf package-lock.json .next node_modules",
     "push:both": "git push && git push gitlab main",
     "deploy:cf": "npm run build:cf && npx wrangler deploy --config wrangler.toml",
     "deploy:full": "node scripts/deploy_all.js",
@@ -32,7 +32,8 @@
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "test:ui": "vitest --ui",
     "test": "vitest",
-    "typecheck": "tsc -p extension/tsconfig.json"
+    "typecheck": "tsc -p extension/tsconfig.json",
+    "typecheck:swc": "cd extension && npx swc src --out-dir build --copy-files"
   },
   "dependencies": {
     "@atproto/api": "^0.18.21",
@@ -61,6 +62,8 @@
   "devDependencies": {
     "@crxjs/vite-plugin": "^2.3.0",
     "@next/bundle-analyzer": "^16.1.6",
+    "@swc/cli": "^0.8.0",
+    "@swc/core": "^1.15.18",
     "@tailwindcss/forms": "^0.5.11",
     "@tailwindcss/postcss": "^4.2.1",
     "@tailwindcss/vite": "^4.2.1",
