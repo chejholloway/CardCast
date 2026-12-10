@@ -1,27 +1,13 @@
 import '@testing-library/jest-dom';
-import { afterAll, afterEach, beforeAll, vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 
 // Setup MSW (Mock Service Worker)
 import { server } from './server/tests/mswServer';
-
-// Start MSW server for all tests
-beforeAll(() => {
-  server.listen({ onUnhandledRequest: 'warn' });
-  // Mock Next.js environment
-  process.env.NEXT_PUBLIC_API_URL = 'http://localhost:3000';
-  process.env.EXTENSION_SHARED_SECRET = 'test-secret-12345';
-  process.env.BLUESKY_SERVICE_URL = 'https://bsky.social';
-});
 
 // Reset handlers and clear caches after each test
 afterEach(() => {
   server.resetHandlers();
   vi.clearAllMocks();
-});
-
-// Clean up after all tests
-afterAll(() => {
-  server.close();
 });
 
 // Mock chrome API for extension tests

@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
+    globalSetup: ['./vitest.global-setup.ts'],
     setupFiles: ['./vitest.setup.ts'],
     include: ['server/**/*.test.ts', 'extension/**/*.test.tsx'],
     exclude: ['node_modules', 'dist', '.next', 'extension/dist'],
@@ -13,6 +14,7 @@ export default defineConfig({
       exclude: [
         'node_modules/',
         'vitest.setup.ts',
+        'vitest.global-setup.ts',
         '**/*.test.ts',
         '**/*.test.tsx',
       ],
