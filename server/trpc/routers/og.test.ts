@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createTestCaller } from '../../tests/testHelpers';
+import { useMockNetwork } from '../../tests/mockNetwork';
 import * as rateLimitModule from '../../lib/rateLimit';
 
 vi.mock('@vercel/kv', () => ({
@@ -10,9 +11,10 @@ vi.mock('@vercel/kv', () => ({
 }));
 
 describe('ogRouter.fetch', () => {
+  useMockNetwork();
+
   beforeEach(() => {
     vi.spyOn(rateLimitModule, 'checkRateLimit').mockResolvedValue(true);
-    // Reset MSW handlers between tests - handled by vitest.setup.ts
   });
 
   it('should return correct OG data on successful fetch', async () => {

@@ -1,10 +1,11 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { createTestCaller } from '../../tests/testHelpers';
+import { useMockNetwork } from '../../tests/mockNetwork';
 import { server } from '../../tests/mswServer';
 
 describe('profileRouter', () => {
-  afterEach(() => server.resetHandlers());
+  useMockNetwork();
 
   it('should return profile data on successful retrieval', async () => {
     const caller = await createTestCaller({

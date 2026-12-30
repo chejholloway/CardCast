@@ -1,5 +1,11 @@
 import { http, HttpResponse } from 'msw';
 
+// A real 1x1 JPEG, because uploads are checked by reading the file.
+const tinyJpeg = Buffer.from(
+  '/9j/2wBDAFA3PEY8MlBGQUZaVVBfeMiCeG5uePWvuZHI////////////////////////////////////////////////////2wBDAVVaWnhpeOuCguv/////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAT/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/ALQAf//Z',
+  'base64'
+);
+
 // Reusable OG HTML builder
 const ogHtml = (title: string, description: string, image: string) => `
   <html><head>
@@ -108,10 +114,7 @@ export const handlers = [
 
   // External image download (for uploadImage)
   http.get('https://example.com/image.jpg', () => {
-    const buffer = Buffer.from([
-      0xff, 0xd8, 0xff, 0xdb, 0x00, 0x43, 0x00, 0xff, 0xd9,
-    ]);
-    return new HttpResponse(buffer, {
+    return new HttpResponse(tinyJpeg, {
       headers: { 'Content-Type': 'image/jpeg' },
     });
   }),

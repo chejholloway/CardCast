@@ -5,65 +5,19 @@ import { protectedProcedure, router } from '../base';
 import { log } from '../../log';
 import { kv } from '@vercel/kv';
 import { checkRateLimit } from '../../lib/rateLimit';
+import { assertAllowedUrl, safeFetch } from '../../lib/safeFetch';
 
-// URL validation - prevent SSRF attacks
 const MAX_URL_SIZE = 2 * 1024 * 1024; // 2MB
-const MAX_REDIRECTS = 3;
+const MAX_PAGE_SIZE = 5 * 1024 * 1024; // 5MB
 
-function isPrivateIP(url: string): boolean {
+/** Early check that gives a clear error. safeFetch does the full one. */
+function isAllowedUrl(url: string): boolean {
   try {
-    const urlObj = new URL(url);
-    const hostname = urlObj.hostname.toLowerCase();
-
-    // Block file: and data: schemes
-    if (urlObj.protocol === 'file:' || urlObj.protocol === 'data:') {
-      return true;
-    }
-
-    // Check for localhost
-    if (
-      hostname === 'localhost' ||
-      hostname === '127.0.0.1' ||
-      hostname === '::1'
-    ) {
-      return true;
-    }
-
-    // Check if hostname is an IP address
-    const ipPattern = /^(\d{1,3}\.){3}\d{1,3}$/;
-    if (ipPattern.test(hostname)) {
-      const parts = hostname.split('.').map(Number);
-      // 169.254.x.x (link-local)
-      if (parts[0] === 169 && parts[1] === 254) {
-        return true;
-      }
-      // 255.255.255.255 (broadcast)
-      if (
-        parts[0] === 255 &&
-        parts[1] === 255 &&
-        parts[2] === 255 &&
-        parts[3] === 255
-      ) {
-        return true;
-      }
-      // 10.x.x.x (10.0.0.0/8)
-      if (parts[0] === 10) {
-        return true;
-      }
-      // 172.16.x.x - 172.31.x.x (172.16.0.0/12)
-      if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) {
-        return true;
-      }
-      // 192.168.x.x (192.168.0.0/16)
-      if (parts[0] === 192 && parts[1] === 168) {
-        return true;
-      }
-    }
-    // If it's not an IP address (i.e., a domain name), it's allowed
+    assertAllowedUrl(new URL(url));
+    return true;
   } catch {
-    // If URL parsing fails, allow it (fallback)
+    return false;
   }
-  return false;
 }
 
 function isValidSize(url: string): boolean {
@@ -75,7 +29,7 @@ const ogInputSchema = z.object({
     .string()
     .url()
     .refine(isValidSize, 'URL exceeds maximum size of 2MB')
-    .refine((url) => !isPrivateIP(url), 'URL scheme or host is not allowed'),
+    .refine(isAllowedUrl, 'URL scheme or host is not allowed'),
 });
 
 const ogOutputSchema = z.object({
@@ -149,61 +103,19 @@ const fetchViaMicrolink = async (
  * Cheerio-based scraper as fallback for sites that serve full HTML
  * without JS rendering. Tries OG tags, then Twitter Card, then
  * standard HTML meta tags.
- *
- * NOTE: Uses redirect: 'manual' to limit redirect chains to max 3 hops,
- * preventing SSRF via redirect chains. Each redirect is followed manually
- * with a hop counter to prevent infinite loops.
  */
 const fetchViaCheerio = async (
   url: string
 ): Promise<{ title: string; description: string; imageUrl: string } | null> => {
-  let redirectCount = 0;
-  let finalUrl = url;
-
   try {
-    // Follow redirects manually, max 3 hops
-    while (redirectCount < MAX_REDIRECTS) {
-      const options: RequestInit = {
-        method: 'GET',
-        headers: realisticHeaders,
-        redirect: 'manual',
-        // Cache-Control to prevent weird proxy behavior
-        cache: 'no-store',
-      };
-
-      const res = await withTimeout(fetch(finalUrl, options), 5000);
-
-      if (
-        res.status === 301 ||
-        res.status === 302 ||
-        res.status === 303 ||
-        res.status === 307 ||
-        res.status === 308
-      ) {
-        const location = res.headers.get('location');
-        if (!location) break;
-
-        // Resolve relative redirects
-        finalUrl = new URL(location, finalUrl).toString();
-        redirectCount++;
-        continue;
-      }
-
-      break;
-    }
-
-    if (redirectCount >= MAX_REDIRECTS) {
-      log.warn('Max redirect count exceeded', { url, redirectCount });
-      return null;
-    }
-
-    const res = await withTimeout(
-      fetch(finalUrl, { headers: realisticHeaders, cache: 'no-store' }),
-      5000
-    );
+    const res = await safeFetch(url, {
+      headers: realisticHeaders,
+      maxBytes: MAX_PAGE_SIZE,
+      timeoutMs: 8000,
+    });
     if (!res.ok) return null;
 
-    const html = await res.text();
+    const html = res.body.toString('utf8');
     if (!html.trim()) return null;
 
     const $ = cheerio.load(html);

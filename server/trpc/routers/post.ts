@@ -4,6 +4,8 @@ import { protectedProcedure, router } from '../base';
 import { getEnv } from '../../env';
 import { AtpAgent } from '@atproto/api';
 import { uploadImage } from './uploadImage';
+import { checkRateLimit } from '../../lib/rateLimit';
+import { safeAgentFetch } from '../../lib/safeFetch';
 
 const postContentSchema = z.object({
   text: z.string().min(1).max(3000),
@@ -25,12 +27,23 @@ export const postRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       const env = getEnv();
-      const agent = new AtpAgent({ service: env.BLUESKY_SERVICE_URL });
+      const agent = new AtpAgent({
+        service: env.BLUESKY_SERVICE_URL,
+        fetch: safeAgentFetch,
+      });
 
       if (!ctx.bskySession) {
         throw new TRPCError({
           code: 'UNAUTHORIZED',
           message: 'Bluesky session not found in context',
+        });
+      }
+
+      const ip = ctx.req.headers.get('x-forwarded-for') ?? 'unknown';
+      if (!(await checkRateLimit(`post:${ip}`))) {
+        throw new TRPCError({
+          code: 'TOO_MANY_REQUESTS',
+          message: 'Rate limit exceeded',
         });
       }
 

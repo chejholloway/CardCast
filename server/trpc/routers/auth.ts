@@ -13,6 +13,7 @@ import { AtpAgent } from '@atproto/api';
 import { protectedProcedure, router } from '../base';
 import { getEnv } from '../../env';
 import { log } from '../../log';
+import { checkRateLimit } from '../../lib/rateLimit';
 
 /** Input schema for Bluesky login: handle/email and app password */
 const loginInputSchema = z.object({
@@ -67,7 +68,15 @@ export const authRouter = router({
   login: protectedProcedure
     .input(loginInputSchema)
     .output(sessionSchema)
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
+      const ip = ctx.req.headers.get('x-forwarded-for') ?? 'unknown';
+      if (!(await checkRateLimit(`login:${ip}`))) {
+        throw new TRPCError({
+          code: 'TOO_MANY_REQUESTS',
+          message: 'Rate limit exceeded',
+        });
+      }
+
       const env = getEnv();
       const agent = new AtpAgent({ service: env.BLUESKY_SERVICE_URL });
       try {

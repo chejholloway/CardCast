@@ -1,6 +1,8 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { createTestCaller } from '../../tests/testHelpers';
+import { useMockNetwork } from '../../tests/mockNetwork';
+import * as rateLimitModule from '../../lib/rateLimit';
 import { server } from '../../tests/mswServer';
 
 const validAuth = {
@@ -19,7 +21,10 @@ const validPost = {
 };
 
 describe('postRouter.create', () => {
-  afterEach(() => server.resetHandlers());
+  useMockNetwork();
+  beforeEach(() => {
+    vi.spyOn(rateLimitModule, 'checkRateLimit').mockResolvedValue(true);
+  });
 
   it('should create a post with a link card', async () => {
     const caller = await createTestCaller({
@@ -65,6 +70,37 @@ describe('postRouter.create', () => {
     await expect(unauthorizedCaller.post.create(validPost)).rejects.toThrow(
       'Bluesky session not found in context'
     );
+  });
+
+  it('should post without a thumbnail when the file is not an image', async () => {
+    server.use(
+      http.get('https://example.com/image.jpg', () =>
+        HttpResponse.text('not an image', {
+          headers: { 'Content-Type': 'image/jpeg' },
+        })
+      )
+    );
+
+    const caller = await createTestCaller({
+      'x-bsky-session': JSON.stringify(validAuth),
+    });
+
+    await expect(caller.post.create(validPost)).resolves.toMatchObject({
+      success: true,
+      thumbUploaded: false,
+    });
+  });
+
+  it('should reject posts over the rate limit', async () => {
+    vi.spyOn(rateLimitModule, 'checkRateLimit').mockResolvedValue(false);
+
+    const caller = await createTestCaller({
+      'x-bsky-session': JSON.stringify(validAuth),
+    });
+
+    await expect(caller.post.create(validPost)).rejects.toMatchObject({
+      code: 'TOO_MANY_REQUESTS',
+    });
   });
 
   it('should validate input schema - requires text', async () => {
