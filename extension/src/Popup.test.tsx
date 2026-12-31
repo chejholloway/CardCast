@@ -52,7 +52,7 @@ describe('Popup', () => {
   it('should render Composer when authenticated', () => {
     mockUseSession.mockReturnValue({
       loading: false,
-      session: { did: '123', accessJwt: 'token', handle: 'user.bsky.social' },
+      session: { did: '123', handle: 'user.bsky.social' },
       theme: 'dark',
     });
     render(<Popup />);
@@ -62,7 +62,7 @@ describe('Popup', () => {
   it('should switch to SettingsPanel and back', async () => {
     mockUseSession.mockReturnValue({
       loading: false,
-      session: { did: '123', accessJwt: 'token', handle: 'user.bsky.social' },
+      session: { did: '123', handle: 'user.bsky.social' },
       theme: 'dark',
     });
     render(<Popup />);

@@ -6,7 +6,7 @@ export default defineConfig({
     environment: 'jsdom',
     globalSetup: ['./vitest.global-setup.ts'],
     setupFiles: ['./vitest.setup.ts'],
-    include: ['server/**/*.test.ts', 'extension/**/*.test.tsx'],
+    include: ['server/**/*.test.ts', 'extension/**/*.test.{ts,tsx}'],
     exclude: ['node_modules', 'dist', '.next', 'extension/dist'],
     coverage: {
       provider: 'v8',

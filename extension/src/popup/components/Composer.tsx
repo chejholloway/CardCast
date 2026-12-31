@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useOgFetch } from '../hooks/useOgFetch';
 import { CardPreview } from './CardPreview';
+import type { Session } from '../hooks/useSession';
 
 interface ComposerProps {
-  session: { did: string; accessJwt: string; handle: string };
+  session: Session;
 }
 
 interface ManualOgData {
@@ -14,8 +15,6 @@ interface ManualOgData {
 }
 
 export const Composer: React.FC<ComposerProps> = ({ session }) => {
-  console.info('session: ', session);
-
   const [text, setText] = useState('');
   const { ogData, isLoading, error, handlePaste, reset } = useOgFetch();
   const [isPosting, setIsPosting] = useState(false);
@@ -55,6 +54,7 @@ export const Composer: React.FC<ComposerProps> = ({ session }) => {
     chrome.runtime.sendMessage(
       {
         type: 'CREATE_POST',
+        did: session.did,
         payload: {
           text,
           url: activeOgData?.url,
@@ -80,6 +80,7 @@ export const Composer: React.FC<ComposerProps> = ({ session }) => {
 
   return (
     <div className="flex flex-col gap-3 p-4">
+      <p className="text-xs text-[#8a9aa9]">Posting as @{session.handle}</p>
       <textarea
         placeholder="What's happening? Paste a link to attach a card."
         onPaste={handlePaste}
@@ -100,6 +101,13 @@ export const Composer: React.FC<ComposerProps> = ({ session }) => {
           <p className="text-xs text-[#8a9aa9]">
             Couldn't fetch card automatically. Enter the details manually:
           </p>
+          {error && (
+            <p role="alert" className="text-xs text-red-400 break-words">
+              {error === 'missing_tags'
+                ? "This page doesn't share a title, description and picture."
+                : `Reason: ${error}`}
+            </p>
+          )}
           <input
             type="url"
             placeholder="URL"

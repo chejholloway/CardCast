@@ -32,7 +32,6 @@ const mockUseOgFetch = useOgFetch as MockedFunction<typeof useOgFetch>; // Using
 
 const mockSession = {
   did: 'did:plc:123',
-  accessJwt: 'test-jwt',
   handle: 'test.bsky.social',
 };
 
@@ -101,11 +100,27 @@ describe('Composer', () => {
 
     await waitFor(() => {
       expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'CREATE_POST' }),
+        expect.objectContaining({ type: 'CREATE_POST', did: mockSession.did }),
         expect.any(Function)
       );
       expect(screen.getByText('Posted ✓')).toBeInTheDocument();
     });
+  });
+
+  it.each([
+    ['Rate limit exceeded', 'Reason: Rate limit exceeded'],
+    ['missing_tags', /doesn't share a title/],
+  ])('should say why the card failed: %s', (error, shown) => {
+    mockUseOgFetch.mockReturnValue({
+      ogData: null,
+      isLoading: false,
+      handlePaste: vi.fn(),
+      error,
+      reset: vi.fn(),
+    });
+
+    render(<Composer session={mockSession} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(shown);
   });
 
   it('should render CardPreview when ogData is present', () => {

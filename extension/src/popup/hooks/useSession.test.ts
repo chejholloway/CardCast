@@ -1,75 +1,48 @@
 /// <reference types="chrome" />
 
-import { renderHook, waitFor } from '@testing-library/react';
+import { renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSession } from './useSession';
-import { vi, describe, it, expect, beforeEach } from 'vitest';
 
-// Mock the chrome API
-const mockSessionData = {
-  session: { did: 'did:plc:123', handle: 'test.bsky.social' },
-  theme: 'dark',
+const answerWith = (response?: unknown) => {
+  chrome.runtime.sendMessage = vi.fn((_message, callback) =>
+    callback(response)
+  ) as never;
 };
 
 describe('useSession', () => {
   beforeEach(() => {
-    (vi as any).clearAllMocks();
+    vi.clearAllMocks();
   });
 
-  it('should return loading: true on initial render', () => {
-    (chrome.storage.session.get as any).mockImplementation(
-      (_keys: string[], _callback: (items: { [key: string]: any }) => void) => {
-        // Do not resolve the promise to keep it in a loading state
-      }
-    );
-    const { result } = renderHook(() => useSession());
-    expect(result.current.loading).toBe(true);
+  it('is loading until the background answers', () => {
+    chrome.runtime.sendMessage = vi.fn() as never;
+    expect(renderHook(() => useSession()).result.current.loading).toBe(true);
   });
 
-  it('should return session and theme data on successful fetch', async () => {
-    (chrome.storage.session.get as any).mockImplementation(
-      (_keys: string[], callback: (items: { [key: string]: any }) => void) => {
-        callback(mockSessionData);
-      }
-    );
-
-    const { result } = renderHook(() => useSession());
-
-    await waitFor(() => {
-      expect(result.current.loading).toBe(false);
-      expect(result.current.session).toEqual(mockSessionData.session);
-      expect(result.current.theme).toEqual(mockSessionData.theme);
+  it('returns the account signed in on bsky.app', () => {
+    const account = { did: 'did:plc:che', handle: 'che.test' };
+    answerWith({ ok: true, data: { account, theme: 'light' } });
+    expect(renderHook(() => useSession()).result.current).toEqual({
+      session: account,
+      theme: 'light',
+      loading: false,
     });
-  });
-
-  it('should return null session and default theme if data is missing', async () => {
-    (chrome.storage.session.get as any).mockImplementation(
-      (_keys: string[], callback: (items: { [key: string]: any }) => void) => {
-        callback({});
-      }
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(
+      { type: 'GET_ACCOUNT' },
+      expect.any(Function)
     );
-
-    const { result } = renderHook(() => useSession());
-
-    await waitFor(() => {
-      expect(result.current.loading).toBe(false);
-      expect(result.current.session).toBeNull();
-      expect(result.current.theme).toBe('light'); // Assuming 'light' is the default
-    });
   });
 
-  it('should return null session and default theme if data is invalid', async () => {
-    (chrome.storage.session.get as any).mockImplementation(
-      (_keys: string[], callback: (items: { [key: string]: any }) => void) => {
-        callback({ session: 'invalid' });
-      }
-    );
-
-    const { result } = renderHook(() => useSession());
-
-    await waitFor(() => {
-      expect(result.current.loading).toBe(false);
-      expect(result.current.session).toBeNull();
-      expect(result.current.theme).toBe('light');
-    });
-  });
+  it.each([undefined, { ok: false, error: 'broken' }])(
+    'counts as signed out when the answer is %j',
+    (response) => {
+      answerWith(response);
+      expect(renderHook(() => useSession()).result.current).toEqual({
+        session: null,
+        theme: 'dark',
+        loading: false,
+      });
+    }
+  );
 });

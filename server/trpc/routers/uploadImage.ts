@@ -65,36 +65,44 @@ const inspectImage = async (buffer: Buffer): Promise<string> => {
   return mimeType;
 };
 
+/** Downloads a picture and makes sure it fits Bluesky's limits. */
+export const fetchThumbnail = async (
+  imageUrl: string
+): Promise<{ buffer: Buffer; mimeType: string }> => {
+  const imgRes = await safeFetch(imageUrl, {
+    headers: realisticHeaders,
+    maxBytes: MAX_ORIGINAL_SIZE,
+    timeoutMs: 10_000,
+  });
+  if (!imgRes.ok) {
+    throw new Error(`Image fetch failed with status ${imgRes.status}`);
+  }
+
+  let buffer = imgRes.body;
+  let mimeType = await inspectImage(buffer);
+
+  if (buffer.length > MAX_UPLOAD_SIZE) {
+    log.info('Image too large, compressing', {
+      originalSize: buffer.length,
+      url: imageUrl,
+    });
+    buffer = await sharp(buffer)
+      .resize(1200, 630, { fit: 'inside', withoutEnlargement: true })
+      .jpeg({ quality: 85 })
+      .toBuffer();
+    mimeType = 'image/jpeg';
+
+    if (buffer.length > MAX_UPLOAD_SIZE) {
+      throw new Error('Image too large even after compression');
+    }
+  }
+  return { buffer, mimeType };
+};
+
 /** Returns the uploaded blob, or null so the post can go out without a thumbnail. */
 export const uploadImage = async (agent: AtpAgent, imageUrl: string) => {
   try {
-    const imgRes = await safeFetch(imageUrl, {
-      headers: realisticHeaders,
-      maxBytes: MAX_ORIGINAL_SIZE,
-      timeoutMs: 10_000,
-    });
-    if (!imgRes.ok) {
-      throw new Error(`Image fetch failed with status ${imgRes.status}`);
-    }
-
-    let buffer = imgRes.body;
-    let mimeType = await inspectImage(buffer);
-
-    if (buffer.length > MAX_UPLOAD_SIZE) {
-      log.info('Image too large, compressing', {
-        originalSize: buffer.length,
-        url: imageUrl,
-      });
-      buffer = await sharp(buffer)
-        .resize(1200, 630, { fit: 'inside', withoutEnlargement: true })
-        .jpeg({ quality: 85 })
-        .toBuffer();
-      mimeType = 'image/jpeg';
-
-      if (buffer.length > MAX_UPLOAD_SIZE) {
-        throw new Error('Image too large even after compression');
-      }
-    }
+    const { buffer, mimeType } = await fetchThumbnail(imageUrl);
 
     // FIX: Call the uploadBlob endpoint directly via fetch instead of going
     // through the agent. The agent methods (uploadBlob and api.com.atproto.repo.uploadBlob)

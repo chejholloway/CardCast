@@ -26,7 +26,7 @@ describe('useOgFetch', () => {
 
     (chrome.runtime.sendMessage as any).mockImplementation(
       (_message: any, callback: (response: any) => void) => {
-        callback({ data: mockOgData });
+        callback({ ok: true, data: mockOgData });
       }
     );
 
@@ -48,18 +48,17 @@ describe('useOgFetch', () => {
       },
     } as any;
 
+    let answer: (response: unknown) => void = () => {};
     (chrome.runtime.sendMessage as any).mockImplementation(
       (_message: any, callback: (response: any) => void) => {
-        setTimeout(() => callback({ data: mockOgData }), 100);
+        answer = callback;
       }
     );
 
-    const promise = act(async () => {
-      await result.current.handlePaste(clipboardEvent);
-    });
-
+    act(() => result.current.handlePaste(clipboardEvent));
     expect(result.current.isLoading).toBe(true);
-    await promise;
+
+    act(() => answer({ ok: true, data: mockOgData }));
     expect(result.current.isLoading).toBe(false);
   });
 
@@ -73,7 +72,7 @@ describe('useOgFetch', () => {
 
     (chrome.runtime.sendMessage as any).mockImplementation(
       (_message: any, callback: (response: any) => void) => {
-        callback({ data: mockOgData });
+        callback({ ok: true, data: mockOgData });
       }
     );
 
@@ -81,7 +80,10 @@ describe('useOgFetch', () => {
       await result.current.handlePaste(clipboardEvent);
     });
 
-    expect(result.current.ogData).toEqual(mockOgData);
+    expect(result.current.ogData).toEqual({
+      ...mockOgData,
+      url: 'https://example.com',
+    });
   });
 
   it('should populate error on failed response', async () => {
@@ -94,7 +96,7 @@ describe('useOgFetch', () => {
 
     (chrome.runtime.sendMessage as any).mockImplementation(
       (_message: any, callback: (response: any) => void) => {
-        callback({ error: 'Failed to fetch' });
+        callback({ ok: false, error: 'Failed to fetch' });
       }
     );
 

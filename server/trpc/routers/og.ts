@@ -6,6 +6,7 @@ import { log } from '../../log';
 import { kv } from '@vercel/kv';
 import { checkRateLimit } from '../../lib/rateLimit';
 import { assertAllowedUrl, safeFetch } from '../../lib/safeFetch';
+import { fetchThumbnail } from './uploadImage';
 
 const MAX_URL_SIZE = 2 * 1024 * 1024; // 2MB
 const MAX_PAGE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -194,6 +195,34 @@ export const ogRouter = router({
 
       await kv.set(cacheKey, result, { ex: 3600 });
       return result;
+    }),
+
+  /**
+   * The card's picture, ready for Bluesky. The extension uploads it itself, so
+   * the user's login never comes here. Null means post without a picture.
+   */
+  thumbnail: protectedProcedure
+    .input(ogInputSchema)
+    .output(z.object({ mimeType: z.string(), base64: z.string() }).nullable())
+    .query(async ({ input, ctx }) => {
+      const ip = ctx.req.headers.get('x-forwarded-for') ?? 'unknown';
+      if (!(await checkRateLimit(`thumbnail:${ip}`))) {
+        throw new TRPCError({
+          code: 'TOO_MANY_REQUESTS',
+          message: 'Rate limit exceeded',
+        });
+      }
+
+      try {
+        const { buffer, mimeType } = await fetchThumbnail(input.url);
+        return { mimeType, base64: buffer.toString('base64') };
+      } catch (error) {
+        log.warn('Thumbnail fetch failed', {
+          url: input.url,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        return null;
+      }
     }),
 });
 

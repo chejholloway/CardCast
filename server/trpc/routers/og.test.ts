@@ -126,3 +126,42 @@ describe('ogRouter.fetch', () => {
     });
   });
 });
+
+describe('ogRouter.thumbnail', () => {
+  useMockNetwork();
+
+  beforeEach(() => {
+    vi.spyOn(rateLimitModule, 'checkRateLimit').mockResolvedValue(true);
+  });
+
+  it('should return the picture for the extension to upload', async () => {
+    const caller = await createTestCaller({});
+    const result = await caller.og.thumbnail({
+      url: 'https://example.com/image.jpg',
+    });
+    expect(result?.mimeType).toMatch(/^image\//);
+    expect(result?.base64).toBeTruthy();
+  });
+
+  it('should return null when the file is not an image', async () => {
+    const caller = await createTestCaller({});
+    await expect(
+      caller.og.thumbnail({ url: 'https://success.com' })
+    ).resolves.toBeNull();
+  });
+
+  it('should refuse private addresses', async () => {
+    const caller = await createTestCaller({});
+    await expect(
+      caller.og.thumbnail({ url: 'https://127.0.0.1/a.png' })
+    ).rejects.toThrow('not allowed');
+  });
+
+  it('should refuse requests over the rate limit', async () => {
+    vi.spyOn(rateLimitModule, 'checkRateLimit').mockResolvedValue(false);
+    const caller = await createTestCaller({});
+    await expect(
+      caller.og.thumbnail({ url: 'https://example.com/image.jpg' })
+    ).rejects.toThrow('Rate limit exceeded');
+  });
+});
