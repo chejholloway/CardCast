@@ -36,33 +36,36 @@ CardCast consists of two main components that work together to provide rich link
 - **Language**: TypeScript
 - **Routing**: tRPC v11 for end-to-end type safety
 - **Deployment**: Vercel (serverless functions)
-- **Caching**: Vercel KV for rate limiting
+- **Database**: Vercel KV for cached previews and rate limits. Previews still work without it
 
 ### API Routes (tRPC Procedures)
 
-| Procedure     | Description                                           |
-| ------------- | ----------------------------------------------------- |
-| `og.fetch`    | Fetch Open Graph metadata from a URL (SSRF-protected) |
-| `auth.status` | Check authentication status                           |
-| `post.create` | Create a Bluesky post with card embed                 |
-| `profile.*`   | Profile-related queries                               |
-| `auth.login`  | Authenticate with extension shared secret             |
+| Procedure      | Description                                                |
+| -------------- | ---------------------------------------------------------- |
+| `og.fetch`     | Fetch Open Graph metadata from a URL (SSRF-protected)      |
+| `og.thumbnail` | Fetch a card's picture, sized for Bluesky (SSRF-protected) |
+| `auth.status`  | Check authentication status                                |
+| `post.create`  | Older posting route, no longer used by the extension       |
+| `profile.*`    | Profile-related queries                                    |
+| `auth.login`   | Older login route, no longer used by the extension         |
 
 ### Security Hardening
 
-- **SSRF Protection**: All URLs are validated to block:
-  - localhost, 127.0.0.1, ::1
-  - Private IP ranges (10.x, 172.16-31.x, 192.168.x)
-  - `file://` and `data://` schemes
-  - Maximum 3 redirect hops
-  - URL size limit of 2MB
-- **Image Validation**: Only JPEG, PNG, WebP accepted
+- **SSRF Protection**: `server/lib/safeFetch.ts` handles every address a user can influence: pages, images, and the server named in a user's Bluesky account record. On every hop it:
+  - Allows only `http` and `https`, on ports 80 and 443
+  - Looks up the name and refuses private and reserved addresses, IPv4 and IPv6 (`server/lib/addressPolicy.ts`)
+  - Connects to the address it checked, not a second lookup
+  - Follows at most 3 redirects, or none when sending a login token
+  - Limits response size and total time
+- **URL Size Limit**: 2MB
+- **Image Validation**: Only JPEG, PNG, WebP, and GIF accepted
+  - Type is read from the file itself, not the Content-Type header
   - Max dimensions: 4000x4000 pixels
-  - Max decompressed size: 50MB (decompression bomb protection)
-  - Content-Type must match allowed types
-- **Rate Limiting**: 10 requests per minute per IP via Upstash Redis (Vercel KV)
-- **Request Timeout**: 5-second maximum fetch timeout
-- **HTTPS Only**: Only HTTPS URLs are accepted (HTTP is rejected)
+  - Max size: 10MB
+- **Rate Limiting**: 10 requests per minute per IP, separately for previews, posts, and logins, via Upstash Redis (Vercel KV)
+- **Request Timeout**: 8 seconds for pages, 10 for images, 15 for Bluesky
+- **HTTPS Only**: Link previews accept only HTTPS URLs
+- **Shared Secret**: Built into the extension, so it is public. It filters stray traffic and is not a security control
 
 ### Environment Variables
 
@@ -76,15 +79,12 @@ CardCast consists of two main components that work together to provide rich link
 
 ### Data Flow
 
-1. User enters a URL in the extension popup
-2. Extension sends fetch request to `og.fetch` tRPC procedure
-3. Backend validates URL (SSRF checks, scheme, redirect limits, size)
-4. Backend fetches via Microlink API first (handles JS-rendered pages)
-5. If Microlink fails, falls back to cheerio-based HTML parsing
-6. Extracted metadata (title, description, imageUrl) is returned to extension
-7. Extension displays card preview and allows user to post to Bluesky
-8. When posting, extension calls `post.create` with the metadata
-9. Backend validates shared secret, fetches and compresses image, uploads to Bluesky via ATP agent
+1. The user opens CardCast. The background worker finds the account signed in on bsky.app
+2. If the open tab is an article, the card is read from that page in the browser and the server isn't used
+3. If the user pastes a link instead, the extension calls `og.fetch`
+4. The backend checks the URL, tries the Microlink API, then falls back to reading the page's HTML with cheerio
+5. If the site blocks the backend, the popup offers to open the article so step 2 can be used
+6. When posting, the extension uploads the picture and creates the post on the user's own Bluesky server. If the browser couldn't read the picture, `og.thumbnail` supplies it
 
 ## 3. Separation of Concerns
 
@@ -93,21 +93,22 @@ CardCast consists of two main components that work together to provide rich link
 - UI rendering and user interaction
 - Local state management
 - Client-side validation
-- Secure communication via shared secret
+- Reading cards from the open tab
+- Finding the user's Bluesky account, uploading pictures and posting
+- Communication with the backend
 
 ### Backend Responsibilities
 
 - Secure URL fetching and SSRF prevention
 - Image validation, compression, and format conversion
-- Bluesky API interaction (session management, posting, uploads)
 - Rate limiting and abuse prevention
 - Caching of OG metadata for performance
 
 ### Why This Split?
 
-- **Security**: The backend acts as a trusted intermediary that can validate and sanitize all external requests. The extension cannot directly fetch images or interact with Bluesky API without going through the backend.
+- **Security**: The backend checks every address it contacts for the user. The user's Bluesky login stays in the browser and never reaches the backend.
 - **Type Safety**: tRPC provides end-to-end type safety between extension and backend, catching mismatches at compile time.
-- **Abstraction**: The extension doesn't need to know Bluesky API details or image processing logic. The backend doesn't need to handle UI concerns.
+- **Reach**: The browser can read pages that block servers. The backend can read links the user hasn't opened.
 - **Deployment**: Backend can be deployed to Vercel with serverless scaling. Extension is a static Vite build that can be loaded anywhere.
 
 ## 4. Development Workflow

@@ -20,18 +20,21 @@ The project consists of two main parts:
 
 ## Security Considerations
 
-- **SSRF Prevention**: The backend validates all incoming URLs, blocking localhost, private IP ranges (10.x, 172.16-172.32, 192.168.x), `file://`, and `data://` schemes. Maximum 3 redirect hops are allowed.
-- **Image Validation**: Only JPEG, PNG, and WebP images are accepted. Maximum dimensions are 4000x4000 pixels. Decompression bomb protection limits unpacked size to 50MB.
-- **Rate Limiting**: Backend enforces 10 requests per minute per user via Vercel KV.
+- **SSRF Prevention**: Every address a user can influence goes through `server/lib/safeFetch.ts`. It looks up the name, refuses private and reserved addresses (IPv4 and IPv6), and connects to the address it checked. It repeats that on every redirect, up to 3. Only `http` and `https` on ports 80 and 443 are allowed, with limits on time and size.
+- **Image Validation**: Only JPEG, PNG, WebP, and GIF images are accepted, checked by reading the file itself. The limits are 10MB and 4000x4000 pixels.
+- **Rate Limiting**: Previews, posts, and logins are each limited to 10 per minute per IP address via Vercel KV. If the database is down, each running server counts in memory.
+- **Bluesky Login**: The extension uses the account signed in on bsky.app and posts straight to Bluesky. The login is never stored or sent to our server.
+- **The Shared Secret Is Not a Secret**: `EXTENSION_SHARED_SECRET` is built into the extension, so anyone who installs it can read it. It filters out stray traffic and nothing more. No protection here depends on it.
 - **URL Size Limit**: Maximum URL length of 2MB.
 - **No Hardcoded Secrets**: The `.env` file is gitignored; never commit real credentials. Use `.env.example.safe` with placeholder values.
 
 ## Features
 
+- **Cards From the Open Tab**: Clicking CardCast on an article builds the card in the browser, which works on sites that block servers.
 - **Rich Link Previews**: Automatically fetches Open Graph data (title, description, image) from a URL to generate a card preview.
-- **Secure & Isolated**: The extension communicates with a dedicated backend via a shared secret, ensuring that API calls are authenticated.
+- **Isolated**: The extension talks to a dedicated backend. Posting goes straight from the browser to Bluesky.
 - **Type-Safe**: End-to-end type safety between the extension and the backend is guaranteed by tRPC.
-- **Rate Limiting**: The backend uses Vercel KV to enforce rate limiting and prevent abuse.
+- **Rate Limiting**: The backend uses Vercel KV to limit requests, and keeps working without it.
 - **Image Handling**: Fetches, validates, and compresses images before uploading them to Bluesky.
 - **CI/CD Pipeline**: A complete GitLab CI pipeline that runs tests, performs security scans (`npm audit`, Trivy), and deploys the backend to Vercel.
 
