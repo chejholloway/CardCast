@@ -43,6 +43,7 @@ describe('Composer', () => {
       isLoading: false,
       handlePaste: vi.fn(),
       error: null, // Ensure error property is included
+      failedUrl: null,
       reset: vi.fn(),
     });
   });
@@ -74,6 +75,7 @@ describe('Composer', () => {
       isLoading: false,
       handlePaste: vi.fn(),
       error: null, // Include error property
+      failedUrl: null,
       reset: vi.fn(),
     });
 
@@ -107,20 +109,31 @@ describe('Composer', () => {
     });
   });
 
-  it.each([
-    ['Rate limit exceeded', 'Reason: Rate limit exceeded'],
-    ['missing_tags', /doesn't share a title/],
-  ])('should say why the card failed: %s', (error, shown) => {
+  const failWith = (error: string) =>
     mockUseOgFetch.mockReturnValue({
       ogData: null,
       isLoading: false,
       handlePaste: vi.fn(),
       error,
+      failedUrl: 'https://example.com/story',
       reset: vi.fn(),
     });
 
+  it('should say why the card failed', () => {
+    failWith('Rate limit exceeded');
     render(<Composer session={mockSession} />);
-    expect(screen.getByRole('alert')).toHaveTextContent(shown);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Reason: Rate limit exceeded'
+    );
+  });
+
+  it('should offer to open an article our server cannot read', () => {
+    failWith('missing_tags');
+    render(<Composer session={mockSession} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open the article' }));
+    expect(chrome.tabs.create).toHaveBeenCalledWith({
+      url: 'https://example.com/story',
+    });
   });
 
   it('should render CardPreview when ogData is present', () => {
@@ -134,6 +147,7 @@ describe('Composer', () => {
       isLoading: false,
       handlePaste: vi.fn(),
       error: null, // Include error property
+      failedUrl: null,
       reset: vi.fn(),
     });
 

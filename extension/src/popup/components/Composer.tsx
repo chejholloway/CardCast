@@ -16,7 +16,8 @@ interface ManualOgData {
 
 export const Composer: React.FC<ComposerProps> = ({ session }) => {
   const [text, setText] = useState('');
-  const { ogData, isLoading, error, handlePaste, reset } = useOgFetch();
+  const { ogData, isLoading, error, failedUrl, handlePaste, reset } =
+    useOgFetch();
   const [isPosting, setIsPosting] = useState(false);
   const [posted, setPosted] = useState(false);
   const [postError, setPostError] = useState('');
@@ -61,6 +62,7 @@ export const Composer: React.FC<ComposerProps> = ({ session }) => {
           title: activeOgData?.title,
           description: activeOgData?.description,
           imageUrl: activeOgData?.imageUrl,
+          image: ogData?.image,
         },
       },
       (response) => {
@@ -93,19 +95,47 @@ export const Composer: React.FC<ComposerProps> = ({ session }) => {
         <div className="h-16 rounded-lg bg-[#1a2433] animate-pulse" />
       )}
 
-      {activeOgData && <CardPreview {...activeOgData} />}
+      {activeOgData && (
+        <CardPreview
+          {...activeOgData}
+          imageUrl={
+            ogData?.image
+              ? `data:${ogData.image.mimeType};base64,${ogData.image.base64}`
+              : activeOgData.imageUrl
+          }
+        />
+      )}
+
+      {error === 'missing_tags' && failedUrl && !activeOgData && (
+        <div
+          role="alert"
+          className="flex flex-col gap-2 p-3 rounded-lg border border-[#2a3441] text-sm"
+        >
+          <p>
+            This site won't let our server read the page, but your browser can.
+            Open the article, then click CardCast there.
+          </p>
+          <button
+            type="button"
+            onClick={() => chrome.tabs.create({ url: failedUrl })}
+            className="self-start px-4 py-1.5 rounded-full bg-[#0085ff] text-[#0c1016] font-semibold"
+          >
+            Open the article
+          </button>
+        </div>
+      )}
 
       {/* Manual fallback form — shown when og.fetch can't extract tags */}
       {(shouldShowManualForm || showManualForm) && !activeOgData && (
         <div className="flex flex-col gap-2 p-3 rounded-lg border border-[#2a3441] bg-[#1a2433]">
           <p className="text-xs text-[#8a9aa9]">
-            Couldn't fetch card automatically. Enter the details manually:
+            {error === 'missing_tags'
+              ? 'Or enter the details manually:'
+              : "Couldn't fetch card automatically. Enter the details manually:"}
           </p>
-          {error && (
+          {error && error !== 'missing_tags' && (
             <p role="alert" className="text-xs text-red-400 break-words">
-              {error === 'missing_tags'
-                ? "This page doesn't share a title, description and picture."
-                : `Reason: ${error}`}
+              Reason: {error}
             </p>
           )}
           <input

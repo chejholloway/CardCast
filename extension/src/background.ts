@@ -5,7 +5,8 @@
  * posts to Bluesky as the account signed in on bsky.app.
  *
  * Message types handled:
- * - `FETCH_OG`: Fetch Open Graph metadata for a URL
+ * - `READ_TAB`: Make a card from the page the user is looking at
+ * - `FETCH_OG`: Ask our server for the card of a pasted link
  * - `CREATE_POST`: Create a Bluesky post with metadata embed
  * - `GET_ACCOUNT`: Who is signed in on bsky.app, without the login token
  *
@@ -15,11 +16,13 @@
  */
 
 import { QueryClient } from '@tanstack/react-query';
+import { TRPCClientError } from '@trpc/client';
 import { backgroundClient } from './trpcClient';
 import * as Sentry from '@sentry/browser';
 import { SENTRY_DSN } from './config';
 import { findBskyAccount } from './bskyAccount';
 import { createPost, type PostPayload } from './createPost';
+import { readCurrentTab } from './readTab';
 
 if (SENTRY_DSN) {
   Sentry.init({
@@ -39,7 +42,10 @@ if (SENTRY_DSN) {
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: 2,
+      // Asking again can't help when the server says no, as with a blocked site.
+      retry: (failures, error) =>
+        failures < 2 &&
+        !(error instanceof TRPCClientError && error.data?.httpStatus < 500),
       retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 10_000),
     },
     mutations: {
@@ -50,6 +56,7 @@ const queryClient = new QueryClient({
 });
 
 type MessageRequest =
+  | { type: 'READ_TAB' }
   | { type: 'FETCH_OG'; url: string }
   | { type: 'GET_ACCOUNT' }
   | { type: 'CREATE_POST'; did: string; payload: PostPayload };
@@ -62,7 +69,18 @@ chrome.runtime.onMessage.addListener(
   ) => {
     void (async () => {
       try {
+        if (message.type === 'READ_TAB') {
+          sendResponse({ ok: true, data: await readCurrentTab() });
+          return;
+        }
+
         if (message.type === 'FETCH_OG') {
+          const openPage = await readCurrentTab(message.url);
+          if (openPage) {
+            sendResponse({ ok: true, data: openPage });
+            return;
+          }
+
           const data = await queryClient.fetchQuery({
             queryKey: ['og', message.url],
             queryFn: () =>
@@ -100,7 +118,10 @@ chrome.runtime.onMessage.addListener(
           return;
         }
       } catch (error) {
-        console.error('Background error:', error);
+        // Many sites block our server. The popup explains it, so it isn't a bug.
+        const blocked =
+          error instanceof TRPCClientError && error.message === 'missing_tags';
+        if (!blocked) console.error('Background error:', error);
         sendResponse({
           ok: false,
           error:

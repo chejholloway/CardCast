@@ -26,7 +26,7 @@ export const CardPreview: React.FC<CardPreviewProps> = ({
       {imageUrl && (
         <img src={imageUrl} alt={title} className="w-20 h-20 object-cover" />
       )}
-      <div className="p-3 flex-1">
+      <div className="p-3 flex-1 min-w-0">
         <div className="font-bold text-sm mb-1 truncate">{title}</div>
         <div className="text-xs text-[#8a9aa9] mb-1 max-h-10 overflow-hidden">
           {description}

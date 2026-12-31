@@ -6,6 +6,8 @@ export interface PostPayload {
   title?: string;
   description?: string;
   imageUrl?: string;
+  /** Already prepared by the browser. Otherwise our server fetches it. */
+  image?: Thumbnail;
 }
 
 export interface Thumbnail {
@@ -55,14 +57,14 @@ const uploadThumbnail = async (
 /** Posts as the signed-in user. A missing picture never stops the post. */
 export const createPost = async (
   account: BskyAccount,
-  { text, url, title, description, imageUrl }: PostPayload,
+  { text, url, title, description, imageUrl, image }: PostPayload,
   getThumbnail: (imageUrl: string) => Promise<Thumbnail | null>
 ): Promise<{ uri: string; thumbUploaded: boolean }> => {
   let thumb: unknown;
   if (url && imageUrl) {
     try {
-      const image = await getThumbnail(imageUrl);
-      if (image) thumb = await uploadThumbnail(account, image);
+      const picture = image ?? (await getThumbnail(imageUrl));
+      if (picture) thumb = await uploadThumbnail(account, picture);
     } catch (error) {
       console.warn('CardCast: posting without the picture', error);
     }

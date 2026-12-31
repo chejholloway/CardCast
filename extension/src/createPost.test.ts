@@ -54,6 +54,13 @@ describe('createPost', () => {
     });
   });
 
+  it('uses the picture the browser already has', async () => {
+    const getThumbnail = vi.fn();
+    const result = await createPost(account, { ...card, image }, getThumbnail);
+    expect(result.thumbUploaded).toBe(true);
+    expect(getThumbnail).not.toHaveBeenCalled();
+  });
+
   it('still posts when the picture fails', async () => {
     const result = await createPost(account, card, async () => {
       throw new Error('no picture');

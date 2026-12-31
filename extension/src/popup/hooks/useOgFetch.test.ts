@@ -62,6 +62,34 @@ describe('useOgFetch', () => {
     expect(result.current.isLoading).toBe(false);
   });
 
+  it('should start with a card for the page that is open', () => {
+    (chrome.runtime.sendMessage as any).mockImplementation(
+      (message: any, callback: (response: any) => void) => {
+        if (message.type === 'READ_TAB')
+          callback({ ok: true, data: mockOgData });
+      }
+    );
+    const { result } = renderHook(() => useOgFetch());
+    expect(result.current.ogData).toEqual(mockOgData);
+  });
+
+  it('should ignore the open page if a link was pasted first', () => {
+    const answers: Record<string, (response: any) => void> = {};
+    (chrome.runtime.sendMessage as any).mockImplementation(
+      (message: any, callback: (response: any) => void) => {
+        answers[message.type] = callback;
+      }
+    );
+    const { result } = renderHook(() => useOgFetch());
+    act(() =>
+      result.current.handlePaste({
+        clipboardData: { getData: () => 'https://example.com' },
+      } as any)
+    );
+    act(() => answers.READ_TAB({ ok: true, data: mockOgData }));
+    expect(result.current.ogData).toBeNull();
+  });
+
   it('should populate ogData on successful response', async () => {
     const { result } = renderHook(() => useOgFetch());
     const clipboardEvent = {

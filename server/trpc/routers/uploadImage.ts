@@ -17,6 +17,9 @@ const MIME_TYPES: Record<string, string> = {
 
 const realisticHeaders: Record<string, string> = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+  // Some sites never answer a request without these two.
+  Accept: 'image/avif,image/webp,image/png,image/jpeg,*/*;q=0.8',
+  'Accept-Language': 'en-US,en;q=0.9',
 };
 
 const withTimeout = async <T>(promise: Promise<T>, ms: number): Promise<T> => {
