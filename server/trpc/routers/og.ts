@@ -5,6 +5,7 @@ import { protectedProcedure, router } from '../base';
 import { log } from '../../log';
 import { kv } from '@vercel/kv';
 import { checkRateLimit } from '../../lib/rateLimit';
+import { withDatabase } from '../../lib/withDatabase';
 import { assertAllowedUrl, safeFetch } from '../../lib/safeFetch';
 import { fetchThumbnail } from './uploadImage';
 
@@ -161,7 +162,10 @@ export const ogRouter = router({
       }
 
       const cacheKey = `og:${input.url}`;
-      const cached = await kv.get<OgFetchOutput>(cacheKey);
+      const cached = await withDatabase(
+        () => kv.get<OgFetchOutput>(cacheKey),
+        () => null
+      );
 
       if (cached) {
         log.info('OG cache hit', { url: input.url });
@@ -193,7 +197,10 @@ export const ogRouter = router({
         throw new TRPCError({ code: 'NOT_FOUND', message: 'missing_tags' });
       }
 
-      await kv.set(cacheKey, result, { ex: 3600 });
+      await withDatabase<unknown>(
+        () => kv.set(cacheKey, result, { ex: 3600 }),
+        () => null
+      );
       return result;
     }),
 
